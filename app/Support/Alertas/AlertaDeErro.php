@@ -14,8 +14,7 @@ class AlertaDeErro
     {
         try {
             $mensagem = ErroParaFora::mensagem($e);
-            $assinatura = $e::class.'|'.$e->getFile().':'.$e->getLine().'|'.$mensagem;
-            if (! Cache::add('alerta-erro:'.md5($assinatura), true, now()->addMinutes(self::FREIO_MINUTOS))) {
+            if (! Cache::add('alerta-erro:'.ErroParaFora::chave($e), true, now()->addMinutes(self::FREIO_MINUTOS))) {
                 return;
             }
 
@@ -32,7 +31,7 @@ class AlertaDeErro
                 ->campos([
                     'URL' => ErroParaFora::url(),
                     'Erro' => $e::class.': '.$mensagem,
-                    'Onde' => $e->getFile().':'.$e->getLine(),
+                    'Onde' => ErroParaFora::local($e),
                 ])
                 ->paragrafo('Repetições do mesmo erro nos próximos '.self::FREIO_MINUTOS.' min não geram outro e-mail.')
                 ->remetente($servico)
