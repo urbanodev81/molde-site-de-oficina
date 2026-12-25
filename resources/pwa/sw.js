@@ -6,13 +6,15 @@ const PAGINA_OFFLINE = '/offline';
 
 const SHELL = [PAGINA_OFFLINE, '/assets/img/icone-192.png', '/assets/img/favicon-32.png'];
 
+// Sem `skipWaiting()` aqui (25/12/2026): a versão nova espera a pessoa clicar em
+// "Atualizar agora". Assumindo sozinha, ela apagava o formulário aberto a cada
+// publicação. Quem pede a troca é o `pwa.js`, pela mensagem 'assumir-agora'.
 self.addEventListener('install', (evento) => {
     evento.waitUntil(
         caches
             .open(CACHE_SHELL)
 
-            .then((cache) => cache.addAll(SHELL))
-            .then(() => self.skipWaiting()),
+            .then((cache) => cache.addAll(SHELL)),
     );
 });
 

@@ -62,9 +62,20 @@ export async function instalar() {
     return outcome === 'accepted';
 }
 
+/** Esta aba pediu a troca? Só ela recarrega: as outras podem ter texto digitado. */
+let pediuTroca = false;
+
 export function aplicarVersaoNova() {
-    estadoPwa.aguardando?.postMessage('assumir-agora');
     estadoPwa.temVersaoNova = false;
+
+    if (estadoPwa.aguardando?.state === 'installed') {
+        pediuTroca = true;
+        estadoPwa.aguardando.postMessage('assumir-agora');
+        return;
+    }
+
+    // Outra aba já fez a troca: aqui só falta carregar a versão nova.
+    window.location.reload();
 }
 
 export function registrarPwa() {
@@ -89,10 +100,9 @@ export function registrarPwa() {
         try {
             const registro = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
 
-            if (registro.waiting) {
-                estadoPwa.aguardando = registro.waiting;
-                estadoPwa.temVersaoNova = true;
-            }
+            // Página recém-aberta já veio da rede na versão nova: o worker que
+            // estava esperando pode assumir, sem aviso e sem recarregar.
+            registro.waiting?.postMessage('assumir-agora');
 
             registro.addEventListener('updatefound', () => {
                 const novo = registro.installing;
@@ -101,6 +111,12 @@ export function registrarPwa() {
                 novo.addEventListener('statechange', () => {
 
                     if (novo.state === 'installed' && navigator.serviceWorker.controller) {
+                        // Achada logo ao abrir: a tela já é a nova (ver acima).
+                        if (performance.now() < 30000) {
+                            novo.postMessage('assumir-agora');
+                            return;
+                        }
+
                         estadoPwa.aguardando = novo;
                         estadoPwa.temVersaoNova = true;
                     }
@@ -118,10 +134,12 @@ export function registrarPwa() {
         }
     });
 
-    let recarregando = false;
+    // Trocar de worker não recarrega sozinho (25/12/2026). O evento dispara no
+    // primeiro acesso (`clients.claim`) e nas outras abas quando uma atualiza, e
+    // recarregar ali apagava o que a pessoa já tinha digitado.
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (recarregando) return;
-        recarregando = true;
+        if (!pediuTroca) return;
+        pediuTroca = false;
         window.location.reload();
     });
 }
