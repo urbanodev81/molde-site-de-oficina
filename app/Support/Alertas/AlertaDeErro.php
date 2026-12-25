@@ -13,7 +13,8 @@ class AlertaDeErro
     public static function avisar(Throwable $e): void
     {
         try {
-            $assinatura = $e::class.'|'.$e->getFile().':'.$e->getLine().'|'.$e->getMessage();
+            $mensagem = ErroParaFora::mensagem($e);
+            $assinatura = $e::class.'|'.$e->getFile().':'.$e->getLine().'|'.$mensagem;
             if (! Cache::add('alerta-erro:'.md5($assinatura), true, now()->addMinutes(self::FREIO_MINUTOS))) {
                 return;
             }
@@ -24,14 +25,13 @@ class AlertaDeErro
             }
 
             $servico = (string) config('security_alerts.service', config('app.name'));
-            $url = app()->runningInConsole() ? 'cli' : request()->fullUrl();
             EmailFormatado::para($destino)
-                ->assunto("[{$servico}] Erro 500: ".mb_strimwidth($e->getMessage(), 0, 80, '…'))
+                ->assunto("[{$servico}] Erro 500: ".mb_strimwidth($mensagem, 0, 80, '…'))
                 ->titulo('Erro não tratado')
                 ->paragrafo("Um erro não tratado aconteceu em {$servico}.")
                 ->campos([
-                    'URL' => $url,
-                    'Erro' => $e::class.': '.$e->getMessage(),
+                    'URL' => ErroParaFora::url(),
+                    'Erro' => $e::class.': '.$mensagem,
                     'Onde' => $e->getFile().':'.$e->getLine(),
                 ])
                 ->paragrafo('Repetições do mesmo erro nos próximos '.self::FREIO_MINUTOS.' min não geram outro e-mail.')

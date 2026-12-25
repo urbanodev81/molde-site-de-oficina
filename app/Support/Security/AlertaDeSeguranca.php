@@ -23,6 +23,8 @@ class AlertaDeSeguranca
             return;
         }
 
+        // `always`: sem ele o Laravel só roda o que foi adiado quando a resposta é
+        // menor que 400, e este aviso nasce justamente no 401 e no 429 (311).
         defer(function () use ($evento, $titulo, $descricao, $contexto) {
             try {
                 $destino = config('security_alerts.alert_email');
@@ -43,6 +45,6 @@ class AlertaDeSeguranca
             } catch (Throwable $e) {
                 Log::error('[alerta-seguranca] falha ao avisar: '.$e->getMessage());
             }
-        });
+        })->always();
     }
 }
